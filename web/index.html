@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Backpacker — Global OpenStreetMap Journey</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-group">
+          <div class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
+              <circle cx="12" cy="11" r="2.2" />
+            </svg>
+          </div>
+          <div class="title-block">
+            <input id="journey-title" class="title-input" aria-label="Journey title" />
+            <div class="meta-row">
+              <label class="traveler-label">
+                <span>Traveler</span>
+                <input id="traveler-name" class="inline-input" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <section class="stats-bar" aria-label="Journey statistics">
+          <div class="stat-pill"><strong id="stat-countries">0</strong><span>Countries</span></div>
+          <div class="stat-pill"><strong id="stat-cities">0</strong><span>Cities</span></div>
+          <div class="stat-pill"><strong id="stat-towns">0</strong><span>Towns</span></div>
+          <div class="stat-pill"><strong id="stat-stops">0</strong><span>Stops</span></div>
+          <div class="stat-pill accent"><strong id="stat-distance">0</strong><span>km</span></div>
+        </section>
+
+        <div class="actions">
+          <button id="share-btn" class="btn primary" type="button">Share Link</button>
+          <button id="export-btn" class="btn" type="button">Export</button>
+          <label class="btn file-btn">Import<input id="import-file" type="file" accept="application/json" hidden /></label>
+          <button id="reset-btn" class="btn danger" type="button">Reset</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="map-stage" aria-label="Global OpenStreetMap">
+          <div id="global-map" class="global-map"></div>
+
+          <div class="map-hud top-left">
+            <button id="fit-pins-btn" class="hud-btn" type="button" title="Zoom to fit all pins">
+              Fit Route
+            </button>
+            <button id="world-view-btn" class="hud-btn" type="button" title="Reset to full globe view">
+              World View
+            </button>
+            <button id="pick-pin-btn" class="hud-btn" type="button" title="Click anywhere on the map to drop a pin">
+              + Drop Pin
+            </button>
+            <button id="toggle-showcase-btn" class="hud-btn" type="button" title="Toggle Google Photos Showcase overlay">
+              Photo Showcase <span id="showcase-hud-count" class="count-pill">0</span>
+            </button>
+          </div>
+
+          <div class="map-hud top-right">
+            <div class="osm-pill" title="Powered by OpenStreetMap">OpenStreetMap</div>
+          </div>
+
+          <div id="status-msg" class="status-toast" role="status" aria-live="polite"></div>
+
+          <div id="showcase-drawer" class="showcase-drawer hidden" aria-label="Google Photos showcase">
+            <div class="showcase-drawer-head">
+              <div>
+                <strong>Google Photos Showcase</strong>
+                <span class="showcase-sub">Linked directly from Google Photos — zero uploads</span>
+              </div>
+              <div class="showcase-drawer-actions">
+                <button id="showcase-add-shortcut" class="btn small primary" type="button">+ Link Photo</button>
+                <button id="showcase-close-btn" class="btn small" type="button">Close</button>
+              </div>
+            </div>
+            <div id="showcase-strip" class="showcase-strip"></div>
+          </div>
+
+          <div class="map-legend">
+            <div class="legend-items">
+              <span class="legend-dot city"><i></i>City</span>
+              <span class="legend-dot town"><i></i>Town</span>
+              <span class="legend-dot country"><i></i>Country</span>
+            </div>
+            <div class="legend-links" aria-label="Travel link modes">
+              <span class="leg-chip plane">✈️ Plane</span>
+              <span class="leg-chip train">🚆 Train</span>
+              <span class="leg-chip bus">🚌 Bus</span>
+              <span class="leg-chip ferry">⛴️ Ferry</span>
+              <span class="leg-chip car">🚗 Car</span>
+              <span class="leg-chip hike">🥾 Hike</span>
+            </div>
+            <span id="pin-summary" class="pin-summary">0 pins plotted</span>
+          </div>
+        </section>
+
+        <aside class="sidebar" aria-label="Journey stops, editor, and photo showcase">
+          <div class="sidebar-tabs" role="tablist">
+            <button id="tab-stops" class="tab-btn active" type="button" role="tab" aria-selected="true">
+              Stops <span id="stops-count-badge" class="count-pill">0</span>
+            </button>
+            <button id="tab-add" class="tab-btn" type="button" role="tab" aria-selected="false">
+              + Add
+            </button>
+            <button id="tab-photos" class="tab-btn" type="button" role="tab" aria-selected="false">
+              Photos <span id="photos-count-badge" class="count-pill">0</span>
+            </button>
+          </div>
+
+          <div id="panel-stops" class="sidebar-panel active">
+            <p class="panel-hint">Click any stop to fly to its pin. Adjust travel links between stops below.</p>
+            <ul id="stops-list" class="timeline"></ul>
+          </div>
+
+          <div id="panel-add" class="sidebar-panel">
+            <form id="stop-form" class="stop-form">
+              <div class="form-banner" id="pin-pick-banner">
+                Click anywhere on OpenStreetMap to auto-fill coordinates, or use Locate.
+              </div>
+
+              <label>
+                Place Name
+                <div class="input-with-btn">
+                  <input name="name" id="stop-name-input" required placeholder="e.g. Ella" />
+                  <button id="locate-btn" class="btn small" type="button" title="Look up coordinates for this place">
+                    Locate
+                  </button>
+                </div>
+              </label>
+
+              <div class="row">
+                <label>
+                  Type
+                  <select name="kind">
+                    <option value="city">City</option>
+                    <option value="town">Town</option>
+                    <option value="country">Country</option>
+                  </select>
+                </label>
+                <label>
+                  Country
+                  <input name="country" id="stop-country-input" required placeholder="e.g. Sri Lanka" />
+                </label>
+              </div>
+
+              <div class="row">
+                <label>
+                  Arrival Mode (from previous stop)
+                  <select name="travel_mode" id="stop-travel-input">
+                    <option value="">Unspecified</option>
+                    <option value="plane">✈️ Plane</option>
+                    <option value="train">🚆 Train</option>
+                    <option value="bus">🚌 Bus</option>
+                    <option value="ferry">⛴️ Ferry</option>
+                    <option value="car">🚗 Car / Van</option>
+                    <option value="hike">🥾 Walk / Hike</option>
+                  </select>
+                </label>
+                <label>
+                  Date
+                  <input name="date" type="date" required />
+                </label>
+              </div>
+
+              <div class="row">
+                <label>
+                  Latitude
+                  <input name="lat" id="stop-lat-input" type="number" step="any" placeholder="6.8667" />
+                </label>
+                <label>
+                  Longitude
+                  <input name="lon" id="stop-lon-input" type="number" step="any" placeholder="81.0466" />
+                </label>
+              </div>
+
+              <label>
+                Google Photos URL (optional)
+                <input
+                  name="photo_url"
+                  id="stop-photo-input"
+                  type="url"
+                  placeholder="https://lh3.googleusercontent.com/... or https://photos.google.com/..."
+                />
+                <span class="field-help">Only Google Photos links are accepted (no image uploads).</span>
+              </label>
+
+              <label>
+                Notes
+                <textarea name="notes" rows="2" placeholder="Trail notes, hostels, highlights..."></textarea>
+              </label>
+
+              <div class="form-actions">
+                <button class="btn primary" type="submit">Add Pin to Map</button>
+                <button id="clear-preview-btn" class="btn" type="button">Clear Coords</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="panel-photos" class="sidebar-panel">
+            <form id="photo-form" class="photo-form">
+              <div class="form-banner">
+                Display photos straight from Google Photos without uploading or hosting image files.
+                For inline previews, copy the image address from <strong>photos.google.com</strong> (<code>lh3.googleusercontent.com/...</code>) or paste a <code>photos.google.com</code> / <code>photos.app.goo.gl</code> share URL.
+              </div>
+              <label>
+                Stop
+                <select id="photo-stop-select" required></select>
+              </label>
+              <label>
+                Google Photos URL
+                <div class="input-with-btn">
+                  <input
+                    id="photo-url-input"
+                    type="url"
+                    required
+                    placeholder="https://lh3.googleusercontent.com/..."
+                  />
+                  <button class="btn small primary" type="submit">Link</button>
+                </div>
+              </label>
+            </form>
+
+            <div id="photos-grid" class="photos-grid"></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <div id="photo-lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Google Photos preview">
+      <div class="lightbox-card">
+        <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close preview">&times;</button>
+        <div id="lightbox-media" class="lightbox-media"></div>
+        <div class="lightbox-footer">
+          <div>
+            <strong id="lightbox-title"></strong>
+            <div id="lightbox-meta" class="stop-meta"></div>
+          </div>
+          <div class="lightbox-actions">
+            <button id="lightbox-fly" class="btn small primary" type="button">Fly to Pin</button>
+            <a id="lightbox-open" class="btn small" target="_blank" rel="noopener noreferrer">Open Link</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      crossorigin=""
+    ></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
