@@ -1218,7 +1218,7 @@ async function main() {
     setPickingMode(false, null);
     saveLocal();
     render({ fitToPins: true });
-    setStatus("Reset to sample world trail.");
+    setStatus("Reset to a new journey.");
   });
 }
 
