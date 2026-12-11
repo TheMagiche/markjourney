@@ -1,4 +1,4 @@
-# Backpacker
+# Backpacker work in progress, 
 
 A Rust + WebAssembly app for building and sharing travel journeys. Each browser starts with a blank journey and keeps its own copy.
 
